@@ -30,7 +30,7 @@ The spec's rules are implementable exactly as written, and the tests prove it.
 Two things must change before any page shows a verdict. First, the score
 scale: averaging percentiles compresses everything toward 50, so the bands
 fire almost never at the top and far too often at the bottom, and the
-spread differs by position (goalkeepers range 28–76, centre-backs 36–63).
+spread differs by position (the middle 80% of goalkeeper scores runs 28–76, of centre-back scores 36–63).
 Second, the formula does not let a hat-trick matter: goals are one stat out
 of four in a component worth 20% for a winger.
 
