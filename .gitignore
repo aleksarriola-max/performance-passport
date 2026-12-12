@@ -6,3 +6,6 @@ __pycache__/
 .env
 node_modules/
 dist/
+web/public/data/
+web/node_modules/
+web/dist/

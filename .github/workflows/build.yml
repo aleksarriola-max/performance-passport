@@ -1,0 +1,75 @@
+# Manual build: download open data, test, compute passports, build and deploy the site.
+# Start it from the Actions tab ("Run workflow"). Runs on every push to main too,
+# so the site always matches the code.
+name: Build and deploy
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  COMPETITIONS: "43:106"   # World Cup 2022. v1.1 adds "55:282 72:107".
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Tests (spec worked examples and edge cases)
+        run: |
+          pip install -r requirements.txt
+          python -m pytest -q
+
+      - name: Download StatsBomb open data (not committed)
+        run: |
+          for cs in $COMPETITIONS; do
+            python scripts/fetch_open_data.py --competition ${cs%%:*} --season ${cs##*:} --data data
+          done
+
+      - name: Compute passports
+        run: |
+          for cs in $COMPETITIONS; do
+            python -m pipeline.export --data data --competition ${cs%%:*} --season ${cs##*:} \
+              --out web/public/data --commit "$(cat data/COMMIT)"
+          done
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build site
+        working-directory: web
+        env:
+          BASE_PATH: /${{ github.event.repository.name }}/
+        run: |
+          npm ci
+          npm run build
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

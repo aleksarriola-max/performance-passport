@@ -4,7 +4,7 @@ Everything here is deterministic rule code. No model, no randomness.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
-RATING_VERSION = "1.0"
+RATING_VERSION = "1.1"
 
 # ---------------------------------------------------------------- stats
 # kind: "p90" = count per 90; "pct" = ratio needing a minimum number of
@@ -28,6 +28,11 @@ STATS = {
     "shots": ("Shots (non-penalty)", "p90", "shots", None, 0),
     "np_xg": ("Non-penalty xG", "p90", "np_xg", None, 0),
     "goals": ("Goals", "p90", "goals", None, 0),
+    "assists": ("Assists", "p90", "assists", None, 0),
+    # Goal contributions: goals and assists weighted by position (GA_SPLIT),
+    # counted per match, not per 90. A goal is a goal: scoring in extra time
+    # should not be worth less, and a cameo should not be inflated.
+    "ga_points": ("Goal contributions", "raw", "ga_points", None, 0),
     "sot_pct": ("Shots on target %", "pct", "shots_on_target", "shots", 2),
     # goalkeeper
     "save_pct": ("Save %", "pct", "gk_saves", "gk_on_target_faced", 2),
@@ -43,7 +48,8 @@ COMPONENTS = {
     "Progression": ["prog_carries", "dribbles", "final_third_carries"],
     "Creation": ["xa", "sca", "key_passes"],
     "Defending": ["duel_pct", "tkl_int", "recoveries", "blk_clr"],
-    "Finishing": ["shots", "np_xg", "goals", "sot_pct"],
+    "Finishing": ["shots", "np_xg", "sot_pct"],
+    "Goals & assists": ["ga_points"],
 }
 GK_COMPONENTS = {
     "Shot-stopping": ["save_pct", "goals_prevented"],
@@ -52,17 +58,38 @@ GK_COMPONENTS = {
     "Sweeping": ["gk_sweeper"],
 }
 
-# Spec Section 3.4 weights table (percent).
+# Rating 1.1 weights (percent). Aleks, Dec 12 2026: goals and assists get their
+# own component, weighted by position; goals moved out of Finishing so no stat
+# counts twice. Finishing now measures shooting (volume, xG, accuracy).
 WEIGHTS = {
-    "CB": {"Passing": 20, "Progression": 10, "Creation": 5, "Defending": 55, "Finishing": 10},
-    "FB": {"Passing": 25, "Progression": 20, "Creation": 10, "Defending": 35, "Finishing": 10},
-    "DM": {"Passing": 30, "Progression": 15, "Creation": 10, "Defending": 35, "Finishing": 10},
-    "CM": {"Passing": 30, "Progression": 20, "Creation": 20, "Defending": 20, "Finishing": 10},
-    "AM": {"Passing": 25, "Progression": 20, "Creation": 30, "Defending": 10, "Finishing": 15},
-    "W": {"Passing": 20, "Progression": 25, "Creation": 25, "Defending": 10, "Finishing": 20},
-    "ST": {"Passing": 15, "Progression": 15, "Creation": 20, "Defending": 5, "Finishing": 45},
+    "CB": {"Passing": 20, "Progression": 10, "Creation": 5, "Defending": 55, "Finishing": 5, "Goals & assists": 5},
+    "FB": {"Passing": 20, "Progression": 20, "Creation": 10, "Defending": 35, "Finishing": 5, "Goals & assists": 10},
+    "DM": {"Passing": 25, "Progression": 15, "Creation": 10, "Defending": 40, "Finishing": 5, "Goals & assists": 5},
+    "CM": {"Passing": 25, "Progression": 20, "Creation": 20, "Defending": 20, "Finishing": 5, "Goals & assists": 10},
+    "AM": {"Passing": 20, "Progression": 15, "Creation": 25, "Defending": 10, "Finishing": 10, "Goals & assists": 20},
+    "W": {"Passing": 15, "Progression": 20, "Creation": 20, "Defending": 10, "Finishing": 15, "Goals & assists": 20},
+    "ST": {"Passing": 10, "Progression": 10, "Creation": 10, "Defending": 5, "Finishing": 25, "Goals & assists": 40},
     "GK": {"Shot-stopping": 60, "Distribution": 25, "Claiming": 10, "Sweeping": 5},
 }
+
+# Inside "Goals & assists": how much a goal counts versus an assist, by position.
+# Strikers are judged mostly on goals, midfielders mostly on assists.
+GA_SPLIT = {
+    "ST": {"goals": 70, "assists": 30},
+    "W": {"goals": 55, "assists": 45},
+    "AM": {"goals": 35, "assists": 65},
+    "CM": {"goals": 30, "assists": 70},
+    "DM": {"goals": 40, "assists": 60},
+    "FB": {"goals": 30, "assists": 70},
+    "CB": {"goals": 50, "assists": 50},
+}
+
+# Goalkeepers almost never score or assist, so they are not ranked on it:
+# each goal or assist adds bonus points to the final score instead.
+GK_GOAL_BONUS = 10
+
+# Verdict bands on the 1.1 score scale (score = percentile within position group).
+BANDS = {"STATEMENT GAME": 95, "EXCELLENT": 85, "SOLID": 60, "QUIET GAME": 30}
 
 MIN_MINUTES_TO_RATE = 15
 MATCH_PEER_MIN = 45
@@ -84,9 +111,11 @@ def derive(counts):
     return d
 
 
-def stat_values(counts, minutes):
+def stat_values(counts, minutes, group=None):
     """{stat: value or None}. None means 'not enough attempts'."""
     d = derive(counts)
+    split = GA_SPLIT.get(group, {"goals": 50, "assists": 50})
+    d["ga_points"] = (d["goals"] * split["goals"] + d["assists"] * split["assists"]) / 100.0
     out = {}
     for key, (_, kind, num, den, mn) in STATS.items():
         if kind == "p90":
@@ -94,7 +123,7 @@ def stat_values(counts, minutes):
         elif kind == "pct":
             out[key] = (100.0 * d[num] / d[den]) if d[den] >= mn and d[den] > 0 else None
         else:  # raw
-            out[key] = d[num] if d[den] >= mn else None
+            out[key] = d[num] if (den is None or d[den] >= mn) else None
     return out
 
 
@@ -122,10 +151,9 @@ def component_percentiles(stat_pcts, group):
     return out
 
 
-def score(comp_pcts, group, yellow=0, red=0):
-    """Returns dict with raw weighted average, penalty, final score and arithmetic.
+def weighted(comp_pcts, group):
+    """Step 1-2: weighted average of components (decimals kept).
 
-    Order (spec 3.4): weighted average with decimals -> discipline -> clamp -> round.
     A missing component's weight is shared out pro rata.
     """
     w = WEIGHTS[group]
@@ -140,11 +168,24 @@ def score(comp_pcts, group, yellow=0, red=0):
         total += contrib
         lines.append({"component": c, "percentile": p, "weight": w[c],
                       "effective_weight": round(eff * 100, 2), "contribution": round(contrib, 2)})
-    penalty = 10 if red else 2 * yellow
-    final = round_half_up(min(100.0, max(0.0, total - penalty)))
     missing = [c for c, p in comp_pcts.items() if p is None]
-    return {"weighted": round(total, 4), "penalty": penalty, "score": final,
-            "lines": lines, "missing_components": missing}
+    return {"weighted": round(total, 4), "lines": lines, "missing_components": missing}
+
+
+def finalize(scaled, group, yellow=0, red=0, goals=0, assists=0):
+    """Steps 3-6 (rating 1.1): the scaled score (percentile of the weighted
+    average within the position group) -> discipline -> goalkeeper bonus ->
+    clamp -> round half up."""
+    penalty = 10 if red else 2 * yellow
+    bonus = GK_GOAL_BONUS * (goals + assists) if group == "GK" else 0
+    final = round_half_up(min(100.0, max(0.0, scaled - penalty + bonus)))
+    return {"scaled": scaled, "penalty": penalty, "bonus": bonus, "score": final}
+
+
+def scaled_score(weighted_value, peer_weighted):
+    """Rating 1.1 scale: percentile of this weighted average among the match
+    peer set's weighted averages (same position group, 45+ minutes)."""
+    return percentile(weighted_value, peer_weighted)
 
 
 # ---------------------------------------------------------------- verdict
@@ -171,16 +212,18 @@ def decisive(counts, group):
     return why
 
 
-def verdict(final_score, decisive_reasons):
+def verdict(final_score, decisive_reasons, minutes=90):
+    """Rating 1.1 bands. STATEMENT GAME needs a decisive involvement and at
+    least 45 minutes (a short cameo can be excellent, not a statement)."""
     if final_score is None:
         return "NOT RATED"
-    if final_score >= 85 and decisive_reasons:
+    if final_score >= BANDS["STATEMENT GAME"] and decisive_reasons and minutes >= MATCH_PEER_MIN:
         return "STATEMENT GAME"
-    if final_score >= 75:
+    if final_score >= BANDS["EXCELLENT"]:
         return "EXCELLENT"
-    if final_score >= 60:
+    if final_score >= BANDS["SOLID"]:
         return "SOLID"
-    if final_score >= 45:
+    if final_score >= BANDS["QUIET GAME"]:
         return "QUIET GAME"
     return "OFF DAY"
 

@@ -91,7 +91,7 @@ def build(data, comp, season, out_dir=None):
 
     # stat values
     for r in rows:
-        r["stats"] = R.stat_values(r["counts"], r["minutes"])
+        r["stats"] = R.stat_values(r["counts"], r["minutes"], r["group"])
 
     # match peer sets: same group, >= 45 minutes
     peers = defaultdict(list)
@@ -109,14 +109,25 @@ def build(data, comp, season, out_dir=None):
         r["stat_percentiles"] = {k: R.percentile(r["stats"][k], baselines[g][k]) for k in keys}
         r["peer_size"] = len(peers[g])
         r["components"] = R.component_percentiles(r["stat_percentiles"], g)
-        if r["minutes"] < R.MIN_MINUTES_TO_RATE:
-            r["rating"], r["score"] = None, None
+        r["rating"] = R.weighted(r["components"], g)
+
+    # rating 1.1 scale: percentile of the weighted average within the peer set
+    peer_w = defaultdict(list)
+    for r in rows:
+        if r["minutes"] >= R.MATCH_PEER_MIN and r["rating"]:
+            peer_w[r["group"]].append(r["rating"]["weighted"])
+    for r in rows:
+        g, c = r["group"], r["counts"]
+        if r["minutes"] < R.MIN_MINUTES_TO_RATE or not r["rating"]:
+            r["score"] = None
         else:
-            r["rating"] = R.score(r["components"], g, r["counts"]["yellow"], r["counts"]["red"])
-            r["score"] = r["rating"]["score"] if r["rating"] else None
-        r["decisive"] = R.decisive(r["counts"], g)
-        r["verdict"] = R.verdict(r["score"], r["decisive"])
+            scaled = R.scaled_score(r["rating"]["weighted"], peer_w[g])
+            r["rating"].update(R.finalize(scaled, g, c["yellow"], c["red"], c["goals"], c["assists"]))
+            r["score"] = r["rating"]["score"]
+        r["decisive"] = R.decisive(c, g)
+        r["verdict"] = R.verdict(r["score"], r["decisive"], r["minutes"])
         r["short_sample"] = r["minutes"] < R.MATCH_PEER_MIN
+    baselines["_weighted"] = {g: sorted(v) for g, v in peer_w.items()}
 
     by_match = defaultdict(list)
     for r in rows:
