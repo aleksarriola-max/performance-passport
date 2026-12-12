@@ -1,0 +1,8 @@
+# StatsBomb data is never committed: the licence forbids redistributing it.
+data/
+out/
+__pycache__/
+*.pyc
+.env
+node_modules/
+dist/
