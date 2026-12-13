@@ -19,6 +19,8 @@ from . import build as B
 from . import positions as P
 from . import rating as R
 from .metrics import COUNT_FIELDS
+from . import pitchmap as PM
+from multiprocessing import Pool
 
 
 def reason(r):
@@ -108,7 +110,28 @@ def season_passports(rows):
     return agg
 
 
-def export(data, comp, season, out_dir, commit="unknown"):
+def _render_match(job):
+    data, mid, items, pitch_dir = job
+    events = B.load(os.path.join(data, "events", f"{mid}.json"))
+    for pid, title in items:
+        PM.render(PM.key_events(events, pid), os.path.join(pitch_dir, f"{mid}_{pid}.webp"), title)
+    return mid
+
+
+def render_pitch_maps(data, rows, matches, base, workers=2):
+    pitch_dir = os.path.join(base, "pitch")
+    os.makedirs(pitch_dir, exist_ok=True)
+    jobs = defaultdict(list)
+    for r in rows:
+        m = matches[r["match_id"]]
+        title = f"{r['player']} · {r['team']} v {r['opponent']} · {m['competition_stage']['name']}"
+        jobs[r["match_id"]].append((r["player_id"], title))
+        r["pitch_map"] = f"pitch/{r['match_id']}_{r['player_id']}.webp"
+    with Pool(workers) as pool:
+        list(pool.imap_unordered(_render_match, [(data, mid, it, pitch_dir) for mid, it in jobs.items()]))
+
+
+def export(data, comp, season, out_dir, commit="unknown", pitch=True):
     res = B.build(data, comp, season)
     matches = {m["match_id"]: m for m in res["matches"]}
     rows = res["rows"]
@@ -121,6 +144,8 @@ def export(data, comp, season, out_dir, commit="unknown"):
     by_match = defaultdict(list)
     for r in rows:
         by_match[r["match_id"]].append(r)
+    if pitch:
+        render_pitch_maps(data, rows, matches, base)
 
     m0 = res["matches"][0]
     source = {"provider": "StatsBomb Open Data", "repository": "github.com/statsbomb/open-data",
@@ -186,7 +211,8 @@ if __name__ == "__main__":
     ap.add_argument("--season", type=int, required=True)
     ap.add_argument("--out", default="web/public/data")
     ap.add_argument("--commit", default=os.environ.get("OPEN_DATA_COMMIT", "unknown"))
+    ap.add_argument("--no-pitch", action="store_true", help="skip pitch map images")
     a = ap.parse_args()
-    idx = export(a.data, a.competition, a.season, a.out, a.commit)
+    idx = export(a.data, a.competition, a.season, a.out, a.commit, pitch=not a.no_pitch)
     print(f"exported {idx['competition']['name']} {idx['competition']['season']}: "
           f"{idx['competition']['matches']} matches -> {a.out}")
