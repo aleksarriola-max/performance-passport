@@ -1,13 +1,12 @@
 """Export site-ready static JSON (hosting decision E: no database).
 
-Layout written to OUT/<comp>_<season>/:
+Layout written to OUT/<comp>/:
   index.json         competition, matches, best passports, peer sizes, source
   match/<id>.json    every passport in the match
   players.json       per-player form (match by match) and season passport
 
-Licence note: only derived numbers are exported (scores, percentiles,
-per-match counts). No per-event rows or coordinates until StatsBomb confirms
-the pitch map is allowed (decision A).
+Data: the public soccer-logs dataset by Pappalardo et al. (2019), CC BY 4.0.
+Only derived numbers and finished images are published.
 """
 import argparse
 import datetime as dt
@@ -17,6 +16,7 @@ from collections import defaultdict
 
 from . import build as B
 from . import positions as P
+from .xg import Model
 from . import rating as R
 from .metrics import COUNT_FIELDS
 from . import pitchmap as PM
@@ -66,7 +66,7 @@ def match_meta(m):
         "match_id": m["match_id"], "date": m["match_date"], "kick_off": m.get("kick_off"),
         "stage": m["competition_stage"]["name"],
         "home": m["home_team"]["home_team_name"], "away": m["away_team"]["away_team_name"],
-        "home_score": m["home_score"], "away_score": m["away_score"],
+        "home_score": m["home_score"], "away_score": m["away_score"], "penalties": m.get("penalties"),
         "stadium": (m.get("stadium") or {}).get("name"),
     }
 
@@ -111,14 +111,14 @@ def season_passports(rows):
 
 
 def _render_match(job):
-    data, mid, items, pitch_dir = job
-    events = B.load(os.path.join(data, "events", f"{mid}.json"))
+    events, mid, items, pitch_dir = job
+    model = Model.load()
     for pid, title in items:
-        PM.render(PM.key_events(events, pid), os.path.join(pitch_dir, f"{mid}_{pid}.webp"), title)
+        PM.render(PM.key_events(events, pid, model), os.path.join(pitch_dir, f"{mid}_{pid}.webp"), title)
     return mid
 
 
-def render_pitch_maps(data, rows, matches, base, workers=2):
+def render_pitch_maps(events, rows, matches, base, workers=2):
     pitch_dir = os.path.join(base, "pitch")
     os.makedirs(pitch_dir, exist_ok=True)
     jobs = defaultdict(list)
@@ -128,18 +128,27 @@ def render_pitch_maps(data, rows, matches, base, workers=2):
         jobs[r["match_id"]].append((r["player_id"], title))
         r["pitch_map"] = f"pitch/{r['match_id']}_{r['player_id']}.webp"
     with Pool(workers) as pool:
-        list(pool.imap_unordered(_render_match, [(data, mid, it, pitch_dir) for mid, it in jobs.items()]))
+        list(pool.imap_unordered(_render_match, [(events[mid], mid, it, pitch_dir) for mid, it in jobs.items()]))
 
 
-def export(data, comp, season, out_dir, commit="unknown", pitch=True):
-    res = B.build(data, comp, season)
+SOURCE = {
+    "provider": "Soccer match event dataset (Pappalardo et al., 2019)",
+    "licence": "CC BY 4.0",
+    "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+    "url": "https://doi.org/10.6084/m9.figshare.c.4415000",
+    "paper": "https://doi.org/10.1038/s41597-019-0247-7",
+}
+
+
+def export(data, comp, out_dir, pitch=True):
+    res = B.build(data, comp)
     matches = {m["match_id"]: m for m in res["matches"]}
     rows = res["rows"]
     for r in rows:
         r["reason"] = reason(r)
         r["opponent"] = opponent(matches[r["match_id"]], r["team"])
 
-    base = os.path.join(out_dir, f"{comp}_{season}")
+    base = os.path.join(out_dir, comp)
     os.makedirs(os.path.join(base, "match"), exist_ok=True)
     by_match = defaultdict(list)
     for r in rows:
@@ -147,12 +156,11 @@ def export(data, comp, season, out_dir, commit="unknown", pitch=True):
     for r in rows:
         r["pitch_map"] = f"pitch/{r['match_id']}_{r['player_id']}.webp"
     if pitch:
-        render_pitch_maps(data, rows, matches, base)
+        render_pitch_maps(res["events"], rows, matches, base)
 
     m0 = res["matches"][0]
-    source = {"provider": "StatsBomb Open Data", "repository": "github.com/statsbomb/open-data",
-              "commit": commit, "ingested": dt.date.today().isoformat(),
-              "rating_version": R.RATING_VERSION}
+    source = dict(SOURCE, built=dt.date.today().isoformat(), rating_version=R.RATING_VERSION,
+                  xg_model=Model.load_report())
 
     index_matches = []
     for m in res["matches"]:
@@ -173,7 +181,7 @@ def export(data, comp, season, out_dir, commit="unknown", pitch=True):
                     for r in sorted(eligible, key=best_key, reverse=True)[:12]]
     index = {
         "source": source,
-        "competition": {"id": comp, "season_id": season,
+        "competition": {"id": comp,
                         "name": m0["competition"]["competition_name"],
                         "season": m0["season"]["season_name"],
                         "matches": len(res["matches"]),
@@ -216,12 +224,10 @@ def export(data, comp, season, out_dir, commit="unknown", pitch=True):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", required=True)
-    ap.add_argument("--competition", type=int, required=True)
-    ap.add_argument("--season", type=int, required=True)
+    ap.add_argument("--competition", default="World_Cup")
     ap.add_argument("--out", default="web/public/data")
-    ap.add_argument("--commit", default=os.environ.get("OPEN_DATA_COMMIT", "unknown"))
     ap.add_argument("--no-pitch", action="store_true", help="skip pitch map images")
     a = ap.parse_args()
-    idx = export(a.data, a.competition, a.season, a.out, a.commit, pitch=not a.no_pitch)
+    idx = export(a.data, a.competition, a.out, pitch=not a.no_pitch)
     print(f"exported {idx['competition']['name']} {idx['competition']['season']}: "
           f"{idx['competition']['matches']} matches -> {a.out}")

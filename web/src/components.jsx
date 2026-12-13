@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
-import { VERDICT_CLASS, verdictLabel, reducedMotion, brand, href, loadPlayers, fmtDate } from './lib.js'
+import { VERDICT_CLASS, verdictLabel, reducedMotion, href, loadPlayers, fmtDate } from './lib.js'
 
 // ---------------------------------------------------------------- page chrome
 export function Shell({ children, source }) {
@@ -11,23 +11,20 @@ export function Shell({ children, source }) {
           <a href={href.home()} className="no-underline flex items-baseline gap-2">
             <span className="text-gilt text-lg font-black wide tracking-tight">Performance Passport</span>
           </a>
-          <span className="hidden sm:inline text-sm text-white/70">FIFA World Cup 2022</span>
+          <span className="hidden sm:inline text-sm text-white/70">FIFA World Cup 2018</span>
         </div>
       </header>
       <main className="flex-1 paper">{children}</main>
       <footer className="cover">
         <div className="mx-auto max-w-6xl px-5 py-6 flex flex-wrap items-center justify-between gap-4 text-sm text-white/75">
           <div>
-            <p>Every number on this site is computed from StatsBomb Open Data.</p>
-            {source && (
-              <p className="text-white/55 text-xs mt-1">
-                Open data commit {source.commit.slice(0, 7)} · built {source.ingested} · rating version {source.rating_version}
-              </p>
-            )}
+            <p>A portfolio project by Aleks Arriola. Scores, xG and verdicts are computed for this site.</p>
+            {source && <p className="text-white/55 text-xs mt-1">Built {source.built}, rating version {source.rating_version}.</p>}
           </div>
-          <a href="https://github.com/statsbomb/open-data" className="bg-white rounded px-3 py-2 inline-block">
-            <img src={brand('statsbomb-logo.png')} alt="Data from StatsBomb" className="h-6 w-auto" />
-          </a>
+          <p className="text-xs text-white/55 max-w-sm">
+            Match data: <a href="https://doi.org/10.6084/m9.figshare.c.4415000" className="underline">Soccer match event dataset</a>,
+            Pappalardo et al. (2019), <a href="https://creativecommons.org/licenses/by/4.0/" className="underline">CC BY 4.0</a>. Adapted.
+          </p>
         </div>
       </footer>
     </div>

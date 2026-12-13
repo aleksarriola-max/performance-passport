@@ -14,13 +14,13 @@ export default function Home() {
   return (
     <Shell source={idx.source}>
       <section className="cover border-t border-white/10">
-        <div className="mx-auto max-w-6xl px-5 pt-12 pb-16 grid gap-10 md:grid-cols-[1.25fr_1fr] items-end">
-          <div>
+        <div className="mx-auto max-w-6xl px-5 pt-12 pb-16 grid grid-cols-1 gap-10 md:grid-cols-[1.25fr_1fr] items-end">
+          <div className="min-w-0">
             <h1 className="text-5xl sm:text-7xl font-black condensed leading-[.92] tracking-tight">
               How did this player actually play?
             </h1>
             <p className="mt-5 max-w-xl text-lg text-white/80">
-              Every player in every match of the 2022 World Cup has a passport: a score, the numbers behind it,
+              Every player in every match of the 2018 World Cup has a passport: a score, the numbers behind it,
               and a verdict stamped on the page. {idx.competition.matches} matches, every player rated against
               others who played the same position.
             </p>
@@ -82,7 +82,7 @@ export default function Home() {
             </ul>
           </div>
         ))}
-        <SourceLine>Matches and passports: StatsBomb Open Data, FIFA World Cup 2022, {idx.competition.first} to {idx.competition.last}.</SourceLine>
+        <SourceLine>{idx.competition.name} {idx.competition.season}, {idx.competition.first} to {idx.competition.last}.</SourceLine>
       </section>
     </Shell>
   )
@@ -95,7 +95,7 @@ function BestCard({ p }) {
       <p className="field-label">Passport · {p.stage}</p>
       <p className="text-2xl font-extrabold mt-1">{p.player}</p>
       <p className="text-sm text-muted">{p.team} v {p.opponent}</p>
-      <div className="mt-5 flex items-end justify-between gap-4">
+      <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="field-label">Passport score</p>
           <p className="text-7xl font-black condensed tnum leading-none">{p.score}</p>

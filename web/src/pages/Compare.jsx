@@ -113,7 +113,7 @@ function Table({ A, B, a, b, idx }) {
           ))}
         </tbody>
       </table>
-      <SourceLine>Same fields, same order, for both players. StatsBomb Open Data.</SourceLine>
+      <SourceLine>Same fields, same order, for both players.</SourceLine>
       <p className="mt-4 text-sm"><a href={href.compare(A.match_id, A.player_id)} className="font-semibold text-cover">Pick a different second passport</a></p>
     </div>
   )

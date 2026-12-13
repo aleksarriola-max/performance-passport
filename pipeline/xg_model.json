@@ -1,0 +1,64 @@
+{
+  "features": [
+    "angle",
+    "distance",
+    "distance_x_angle",
+    "header",
+    "header_x_distance",
+    "direct_free_kick",
+    "counter_attack"
+  ],
+  "coef": [
+    1.5236427774936785,
+    -0.11064540934857776,
+    0.049330805269717684,
+    -0.8838596221706265,
+    -0.009614841669639839,
+    0.9044849125650185,
+    0.5789870459501351
+  ],
+  "intercept": -1.3299319744685936,
+  "penalty_xg": 0.76,
+  "report": {
+    "train_shots": 42499,
+    "train_goals": 4397,
+    "test_shots": 2788,
+    "test_goals": 232,
+    "test_predicted_goals": 253.1,
+    "test_log_loss": 0.2433,
+    "test_log_loss_baseline": 0.2889,
+    "test_auc": 0.783,
+    "calibration": [
+      {
+        "bin": "0.00-0.05",
+        "shots": 1185,
+        "predicted": 0.027,
+        "actual": 0.024
+      },
+      {
+        "bin": "0.05-0.10",
+        "shots": 745,
+        "predicted": 0.072,
+        "actual": 0.055
+      },
+      {
+        "bin": "0.10-0.20",
+        "shots": 589,
+        "predicted": 0.138,
+        "actual": 0.136
+      },
+      {
+        "bin": "0.20-0.35",
+        "shots": 195,
+        "predicted": 0.253,
+        "actual": 0.267
+      },
+      {
+        "bin": "0.35-1.00",
+        "shots": 74,
+        "predicted": 0.497,
+        "actual": 0.419
+      }
+    ]
+  }
+}

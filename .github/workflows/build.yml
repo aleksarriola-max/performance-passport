@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  COMPETITIONS: "43:106"   # World Cup 2022. v1.1 adds "55:282 72:107".
+  COMPETITION: World_Cup   # FIFA World Cup 2018. Also available: European_Championship.
 
 jobs:
   build:
@@ -35,18 +35,11 @@ jobs:
           pip install -r requirements.txt
           python -m pytest -q
 
-      - name: Download StatsBomb open data (not committed)
-        run: |
-          for cs in $COMPETITIONS; do
-            python scripts/fetch_open_data.py --competition ${cs%%:*} --season ${cs##*:} --data data
-          done
+      - name: Download match data (Pappalardo et al. 2019, CC BY 4.0)
+        run: python scripts/fetch_data.py --competition $COMPETITION --data data
 
-      - name: Compute passports
-        run: |
-          for cs in $COMPETITIONS; do
-            python -m pipeline.export --data data --competition ${cs%%:*} --season ${cs##*:} \
-              --out web/public/data --commit "$(cat data/COMMIT)"
-          done
+      - name: Compute passports and draw pitch maps
+        run: python -m pipeline.export --data data --competition $COMPETITION --out web/public/data
 
       - uses: actions/setup-node@v4
         with:

@@ -114,8 +114,8 @@ def test_missing_stat_is_left_out_of_component():
 
 
 def test_missing_component_weight_shared_pro_rata():
-    w = R.weighted({"Shot-stopping": None, "Distribution": 80, "Claiming": 50, "Sweeping": 50}, "GK")
-    assert w["weighted"] == pytest.approx(80 * 25 / 40 + 50 * 10 / 40 + 50 * 5 / 40)
+    w = R.weighted({"Shot-stopping": None, "Distribution": 80, "Sweeping": 50}, "GK")
+    assert w["weighted"] == pytest.approx(80 * 25 / 35 + 50 * 10 / 35)
     assert w["missing_components"] == ["Shot-stopping"]
 
 

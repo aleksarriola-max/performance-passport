@@ -1,4 +1,4 @@
-import { loadMatch, loadIndex, loadPlayers, useData, href, fmtDate, minutes, fmtStat, asset, mrz } from '../lib.js'
+import { loadMatch, loadIndex, loadPlayers, useData, href, fmtDate, minutes, fmtStat, asset, mrz, initials } from '../lib.js'
 import { Shell, Loading, Stamp, ScoreCount, Radar, Bar, FormTrend, Mrz, SourceLine } from '../components.jsx'
 
 const COMP_STATS = {
@@ -10,7 +10,6 @@ const COMP_STATS = {
   'Goals & assists': ['ga_points'],
   'Shot-stopping': ['save_pct', 'goals_prevented'],
   Distribution: ['gk_pass_acc', 'gk_long_acc'],
-  Claiming: ['gk_claims'],
   Sweeping: ['gk_sweeper'],
 }
 
@@ -45,7 +44,7 @@ export default function Passport({ mid, pid }) {
           {/* data page */}
           <div className="grid gap-6 md:grid-cols-[9rem_1fr_auto] items-start">
             <div className="hidden md:flex aspect-[3/4] rounded-md border border-rule bg-field flex-col items-center justify-center">
-              <span className="text-6xl font-black condensed text-cover tnum">{p.shirt}</span>
+              <span className="text-5xl font-black condensed text-cover">{initials(p.player)}</span>
               <span className="text-xs text-muted mt-1">{p.team}</span>
             </div>
             <div>
@@ -58,7 +57,7 @@ export default function Passport({ mid, pid }) {
                 <Field k="Date" v={fmtDate(m.match.date)} />
                 <Field k="Position" v={`${group}${p.second_group ? `, also ${idx.group_names[p.second_group]}` : ''}`} />
                 <Field k="Minutes" v={`${minutes(p.minutes)}${p.started ? '' : ', from the bench'}`} />
-                <Field k="Shirt" v={p.shirt} />
+                <Field k="Stage" v={m.match.stage} />
               </dl>
             </div>
             <div className="flex md:flex-col items-center md:items-end gap-5 justify-between">
@@ -121,7 +120,7 @@ export default function Passport({ mid, pid }) {
                       </div>
                     ))}
                   </div>
-                  <SourceLine>Peer group: {peer}. Definitions follow the spec, section 3.5; goal contributions are counted per match, weighted by position.</SourceLine>
+                  <SourceLine>Peer group: {peer}. xG comes from our own model, trained on 42,499 league shots. Goal contributions are counted per match, weighted by position.</SourceLine>
                 </div>
               </section>
             </>
@@ -132,7 +131,7 @@ export default function Passport({ mid, pid }) {
             <p className="text-sm text-muted">Key actions in this match, attacking left to right.</p>
             <img src={asset(p.pitch_map)} alt={`Pitch map of ${p.player}'s key actions against ${p.opponent}`}
               className="mt-3 w-full max-w-3xl rounded-lg" loading="lazy" width="640" height="460" />
-            <SourceLine>Drawn from StatsBomb event data. Penalty shoot-outs are not included.</SourceLine>
+            <SourceLine>Drawn from the match event data. Penalty shoot-outs are not included.</SourceLine>
           </section>
 
           {player && (

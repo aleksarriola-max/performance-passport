@@ -65,7 +65,7 @@ export default function Season({ pid }) {
               <Total k="Progressive passes" v={s.counts.progressive_passes} />
               <Total k="Tackles + interceptions" v={s.counts.tackles + s.counts.interceptions} />
             </dl>
-            <SourceLine>StatsBomb Open Data, {comp}. Minutes include stoppage time.</SourceLine>
+            <SourceLine>{comp}. Minutes include stoppage time.</SourceLine>
           </div>
         )}
       </section>

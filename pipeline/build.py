@@ -1,19 +1,19 @@
-"""Build every passport for one competition-season.
+"""Build every passport for one competition.
 
 Usage:
-  python -m pipeline.build --data DATA_DIR --competition 43 --season 106 --out OUT_DIR
+  python -m pipeline.build --data DATA_DIR --competition World_Cup --out OUT_DIR
 
-DATA_DIR holds the StatsBomb open-data layout (matches/, lineups/, events/).
-The raw data is downloaded at run time and never committed (licence 1.2.1).
+DATA_DIR holds the public soccer-logs dataset (Pappalardo et al. 2019,
+CC BY 4.0): matches_<comp>.json, events_<comp>.json, players.json, teams.json.
 """
 import argparse
 import json
 import os
 from collections import defaultdict
 
-from . import positions as P
-from . import metrics as M
 from . import rating as R
+from . import wyscout as W
+from .xg import Model
 
 
 def load(path):
@@ -21,87 +21,44 @@ def load(path):
         return json.load(f)
 
 
-def match_result(m, team_id):
-    hs, as_ = m["home_score"], m["away_score"]
-    home = m["home_team"]["home_team_id"] == team_id
-    if hs == as_:
-        return "D"
-    return "W" if (hs > as_) == home else "L"
+def load_source(data, comp):
+    matches = load(os.path.join(data, f"matches_{comp}.json"))
+    events = load(os.path.join(data, f"events_{comp}.json"))
+    players = {p["wyId"]: p for p in load(os.path.join(data, "players.json"))}
+    teams = {t["wyId"]: t for t in load(os.path.join(data, "teams.json"))}
+    by_match = defaultdict(list)
+    for e in events:
+        by_match[e["matchId"]].append(e)
+    return matches, by_match, players, teams
 
 
-def player_rows_for_match(data, m):
-    mid = m["match_id"]
-    events = load(os.path.join(data, "events", f"{mid}.json"))
-    lineups = load(os.path.join(data, "lineups", f"{mid}.json"))
-    ends = P.period_ends(events)
-    played = P.on_pitch_minutes(events)
-
-    rows = []
-    gk_ids = set()
-    for team in lineups:
-        for pl in team["lineup"]:
-            if not pl["positions"] or pl["player_id"] not in played:
-                continue
-            by_group = P.scale_groups(P.minutes_by_group(pl, ends), played[pl["player_id"]])
-            if not by_group:
-                continue
-            if by_group.get("GK", 0) > 0:
-                gk_ids.add(pl["player_id"])
-            rows.append({"team": team, "pl": pl, "by_group": by_group})
-
-    counts = M.match_counts(events, frozenset(gk_ids))
-    out = []
-    for r in rows:
-        pl, team = r["pl"], r["team"]
-        minutes = sum(r["by_group"].values())
-        if minutes <= 0:
-            continue
-        c = counts.get(pl["player_id"], M._new())
-        cards = [x["card_type"] for x in pl.get("cards", []) if x.get("period", 1) != 5]
-        c = dict(c)
-        c["red"] = 1.0 if any(x in M.CARD_RED for x in cards) else 0.0
-        c["yellow"] = 0.0 if c["red"] else float(sum(1 for x in cards if x == "Yellow Card"))
-        out.append({
-            "match_id": mid,
-            "player_id": pl["player_id"],
-            "player": pl.get("player_nickname") or pl["player_name"],
-            "player_full_name": pl["player_name"],
-            "shirt": pl.get("jersey_number"),
-            "team_id": team["team_id"],
-            "team": team["team_name"],
-            "result": match_result(m, team["team_id"]),
-            "minutes": round(minutes, 1),
-            "minutes_by_group": {k: round(v, 1) for k, v in r["by_group"].items()},
-            "group": P.main_group(r["by_group"]),
-            "second_group": P.second_group(r["by_group"]),
-            "started": pl["positions"][0].get("start_reason") == "Starting XI",
-            "counts": c,
-        })
-    return out, events
-
-
-def build(data, comp, season, out_dir=None):
-    matches = load(os.path.join(data, "matches", f"{comp}_{season}.json"))
-    matches.sort(key=lambda m: (m["match_date"], m.get("kick_off") or ""))
-    rows, key_events = [], {}
+def build(data, comp, out_dir=None):
+    matches, events, players, teams = load_source(data, comp)
+    model = Model.load()
+    metas, rows = [], []
     for m in matches:
-        r, ev = player_rows_for_match(data, m)
+        meta, r = W.match_rows(m, events[m["wyId"]], players, teams, model)
+        metas.append(meta)
         rows.extend(r)
-        key_events[m["match_id"]] = ev
+    metas.sort(key=lambda m: (m["match_date"], m["kick_off"]))
+    res = score_rows(metas, rows)
+    res["events"] = events
+    if out_dir:
+        write(out_dir, comp, res)
+    return res
 
-    # stat values
+
+def score_rows(matches, rows):
+    """Percentiles, Passport Score, verdict and flags for every row (rating 1.1)."""
     for r in rows:
         r["stats"] = R.stat_values(r["counts"], r["minutes"], r["group"])
 
-    # match peer sets: same group, >= 45 minutes
     peers = defaultdict(list)
     for r in rows:
         if r["minutes"] >= R.MATCH_PEER_MIN:
             peers[r["group"]].append(r)
-    baselines = {}
-    for g, pr in peers.items():
-        baselines[g] = {k: sorted(v for v in (x["stats"][k] for x in pr) if v is not None)
-                        for k in R.STATS}
+    baselines = {g: {k: sorted(v for v in (x["stats"][k] for x in pr) if v is not None) for k in R.STATS}
+                 for g, pr in peers.items()}
 
     for r in rows:
         g = r["group"]
@@ -111,7 +68,6 @@ def build(data, comp, season, out_dir=None):
         r["components"] = R.component_percentiles(r["stat_percentiles"], g)
         r["rating"] = R.weighted(r["components"], g)
 
-    # rating 1.1 scale: percentile of the weighted average within the peer set
     peer_w = defaultdict(list)
     for r in rows:
         if r["minutes"] >= R.MATCH_PEER_MIN and r["rating"]:
@@ -132,41 +88,32 @@ def build(data, comp, season, out_dir=None):
     by_match = defaultdict(list)
     for r in rows:
         by_match[r["match_id"]].append(r)
-    for mid, mr in by_match.items():
+    for mr in by_match.values():
         for r in mr:
-            team_rows = [x for x in mr if x["team_id"] == r["team_id"]]
-            r["flags"] = R.flags(r, team_rows, mr)
+            r["flags"] = R.flags(r, [x for x in mr if x["team_id"] == r["team_id"]], mr)
 
-    result = {"matches": matches, "rows": rows, "peers": {g: len(v) for g, v in peers.items()},
-              "baselines": baselines}
-    if out_dir:
-        write(out_dir, comp, season, result)
-    return result
+    return {"matches": matches, "rows": rows, "peers": {g: len(v) for g, v in peers.items()},
+            "baselines": baselines}
 
 
-def write(out_dir, comp, season, res):
-    base = os.path.join(out_dir, f"{comp}_{season}")
+def write(out_dir, comp, res):
+    base = os.path.join(out_dir, comp)
     os.makedirs(os.path.join(base, "passports"), exist_ok=True)
-    slim = lambda r: {k: v for k, v in r.items()}
-    with open(os.path.join(base, "matches.json"), "w") as f:
-        json.dump(res["matches"], f)
     by_match = defaultdict(list)
     for r in res["rows"]:
-        by_match[r["match_id"]].append(slim(r))
+        by_match[r["match_id"]].append(r)
     for mid, mr in by_match.items():
         with open(os.path.join(base, "passports", f"{mid}.json"), "w") as f:
             json.dump(mr, f)
-    with open(os.path.join(base, "baselines.json"), "w") as f:
-        json.dump({"rating_version": R.RATING_VERSION, "peer_sizes": res["peers"],
-                   "baselines": res["baselines"]}, f)
+    with open(os.path.join(base, "matches.json"), "w") as f:
+        json.dump(res["matches"], f)
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", required=True)
-    ap.add_argument("--competition", type=int, required=True)
-    ap.add_argument("--season", type=int, required=True)
+    ap.add_argument("--competition", default="World_Cup")
     ap.add_argument("--out", default="out")
     a = ap.parse_args()
-    res = build(a.data, a.competition, a.season, a.out)
+    res = build(a.data, a.competition, a.out)
     print(f"{len(res['matches'])} matches, {len(res['rows'])} player-matches, peers {res['peers']}")

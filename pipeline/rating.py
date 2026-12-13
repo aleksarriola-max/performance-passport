@@ -15,16 +15,16 @@ STATS = {
     "prog_passes": ("Progressive passes", "p90", "progressive_passes", None, 0),
     "final_third_passes": ("Passes into final third", "p90", "final_third_passes", None, 0),
     "box_passes": ("Passes into penalty area", "p90", "penalty_area_passes", None, 0),
-    "prog_carries": ("Progressive carries", "p90", "progressive_carries", None, 0),
+    "prog_carries": ("Progressive runs with the ball", "p90", "progressive_carries", None, 0),
     "dribbles": ("Dribbles completed", "p90", "dribbles_completed", None, 0),
-    "final_third_carries": ("Carries into final third", "p90", "final_third_carries", None, 0),
+    "final_third_carries": ("Runs into final third", "p90", "final_third_carries", None, 0),
     "xa": ("Expected assists (xA)", "p90", "xa", None, 0),
     "sca": ("Shot-creating actions", "p90", "sca", None, 0),
     "key_passes": ("Key passes", "p90", "key_passes", None, 0),
     "duel_pct": ("Duels won %", "pct", "duels_won", "duels", 5),
     "tkl_int": ("Tackles + interceptions", "p90", "tkl_int", None, 0),
-    "recoveries": ("Ball recoveries", "p90", "recoveries", None, 0),
-    "blk_clr": ("Blocks + clearances", "p90", "blk_clr", None, 0),
+    "recoveries": ("Loose balls won", "p90", "recoveries", None, 0),
+    "blk_clr": ("Clearances", "p90", "blk_clr", None, 0),
     "shots": ("Shots (non-penalty)", "p90", "shots", None, 0),
     "np_xg": ("Non-penalty xG", "p90", "np_xg", None, 0),
     "goals": ("Goals", "p90", "goals", None, 0),
@@ -36,11 +36,10 @@ STATS = {
     "sot_pct": ("Shots on target %", "pct", "shots_on_target", "shots", 2),
     # goalkeeper
     "save_pct": ("Save %", "pct", "gk_saves", "gk_on_target_faced", 2),
-    "goals_prevented": ("Goals prevented (shot xG)", "raw", "goals_prevented", "gk_on_target_faced", 1),
+    "goals_prevented": ("Goals prevented (xG faced minus goals)", "raw", "goals_prevented", "gk_on_target_faced", 1),
     "gk_pass_acc": ("Pass accuracy", "pct", "passes_completed", "passes", 10),
     "gk_long_acc": ("Long-pass accuracy", "pct", "gk_long_completed", "gk_long_passes", 3),
-    "gk_claims": ("High claims + punches", "p90", "gk_claims", None, 0),
-    "gk_sweeper": ("Sweeper actions", "p90", "gk_sweeper", None, 0),
+        "gk_sweeper": ("Sweeper actions", "p90", "gk_sweeper", None, 0),
 }
 
 COMPONENTS = {
@@ -54,7 +53,6 @@ COMPONENTS = {
 GK_COMPONENTS = {
     "Shot-stopping": ["save_pct", "goals_prevented"],
     "Distribution": ["gk_pass_acc", "gk_long_acc"],
-    "Claiming": ["gk_claims"],
     "Sweeping": ["gk_sweeper"],
 }
 
@@ -69,7 +67,7 @@ WEIGHTS = {
     "AM": {"Passing": 20, "Progression": 15, "Creation": 25, "Defending": 10, "Finishing": 10, "Goals & assists": 20},
     "W": {"Passing": 15, "Progression": 20, "Creation": 20, "Defending": 10, "Finishing": 15, "Goals & assists": 20},
     "ST": {"Passing": 10, "Progression": 10, "Creation": 10, "Defending": 5, "Finishing": 25, "Goals & assists": 40},
-    "GK": {"Shot-stopping": 60, "Distribution": 25, "Claiming": 10, "Sweeping": 5},
+    "GK": {"Shot-stopping": 65, "Distribution": 25, "Sweeping": 10},
 }
 
 # Inside "Goals & assists": how much a goal counts versus an assist, by position.

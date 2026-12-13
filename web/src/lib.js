@@ -13,12 +13,11 @@ function get(path) {
   return cache.get(path)
 }
 
-export const COMP = '43_106'
+export const COMP = 'World_Cup'
 export const loadIndex = () => get(`${COMP}/index.json`)
 export const loadMatch = (id) => get(`${COMP}/match/${id}.json`)
 export const loadPlayers = () => get(`${COMP}/players.json`)
 export const asset = (p) => `${BASE}/${COMP}/${p}`
-export const brand = (p) => `${import.meta.env.BASE_URL}brand/${p}`
 
 export function useData(fn, deps) {
   const [state, set] = useState({ data: null, error: null })
@@ -80,6 +79,8 @@ export function fmtStat(kind, v) {
 }
 
 export const minutes = (m) => `${Math.round(m)}′`
+
+export const initials = (name) => name.split(/[\s-]+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase()
 
 export function fmtDate(d) {
   return new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
