@@ -1,1 +1,79 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Archivo", system-ui, sans-serif;
+  --font-mrz: "IBM Plex Mono", ui-monospace, monospace;
+  --color-paper: #e6ece5;
+  --color-field: #d6dfd5;
+  --color-rule: #b9c6b8;
+  --color-ink: #17221d;
+  --color-muted: #55635b;
+  --color-cover: #0f3b2e;
+  --color-cover-2: #0a2a20;
+  --color-gilt: #cbb062;
+  --color-v-statement: #b0282e;
+  --color-v-excellent: #23509e;
+  --color-v-solid: #2f6e45;
+  --color-v-quiet: #6a5f86;
+  --color-v-off: #767c79;
+}
+
+@layer base {
+  html { background: var(--color-cover-2); }
+  body {
+    margin: 0;
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-variation-settings: "wdth" 100;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  a { color: inherit; }
+}
+
+/* Security paper: two faint guilloche-like interference patterns. */
+.paper {
+  background-color: var(--color-paper);
+  background-image:
+    repeating-radial-gradient(circle at 15% 20%, rgba(15,59,46,.045) 0 1px, transparent 1px 7px),
+    repeating-radial-gradient(circle at 85% 75%, rgba(35,80,158,.035) 0 1px, transparent 1px 9px);
+}
+
+.cover {
+  background-color: var(--color-cover);
+  background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.025) 0 2px, transparent 2px 6px);
+  color: #e9efe9;
+}
+
+.condensed { font-variation-settings: "wdth" 70; }
+.wide { font-variation-settings: "wdth" 118; }
+.tnum { font-variant-numeric: tabular-nums; }
+
+/* The verdict stamp: ink on paper. */
+.stamp {
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+  border: 3px solid currentColor; border-radius: 10px;
+  padding: .35em .8em .3em;
+  font-weight: 800; font-variation-settings: "wdth" 80;
+  letter-spacing: .02em; line-height: 1;
+  transform: rotate(-6deg);
+  mix-blend-mode: multiply;
+  -webkit-mask-image: radial-gradient(circle at 30% 40%, #000 60%, rgba(0,0,0,.78) 61%, #000 75%);
+          mask-image: radial-gradient(circle at 30% 40%, #000 60%, rgba(0,0,0,.78) 61%, #000 75%);
+}
+.stamp-sm { border-width: 2px; border-radius: 6px; font-size: .72rem; padding: .25em .5em; transform: rotate(-4deg); }
+
+.v-statement { color: var(--color-v-statement); }
+.v-excellent { color: var(--color-v-excellent); }
+.v-solid { color: var(--color-v-solid); }
+.v-quiet { color: var(--color-v-quiet); }
+.v-off { color: var(--color-v-off); }
+.v-none { color: var(--color-muted); }
+
+.field-label { font-size: .7rem; color: var(--color-muted); font-variation-settings: "wdth" 85; }
+
+:focus-visible { outline: 3px solid var(--color-gilt); outline-offset: 2px; border-radius: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}

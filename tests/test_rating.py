@@ -79,12 +79,12 @@ def test_goalkeeper_bonus_for_goal_or_assist():
 
 
 def test_goalkeeper_goal_is_decisive():
-    assert R.decisive(counts(goals=1), "GK") == ["1 goal(s)"]
+    assert R.decisive(counts(goals=1), "GK") == ["1 goal"]
 
 
 # ---------------------------------------------------------------- verdicts
 def test_bands():
-    assert R.verdict(96, ["1 goal(s)"]) == "STATEMENT GAME"
+    assert R.verdict(96, ["1 goal"]) == "STATEMENT GAME"
     assert R.verdict(96, []) == "EXCELLENT"
     assert R.verdict(85, []) == "EXCELLENT"
     assert R.verdict(84, []) == "SOLID"
@@ -96,8 +96,8 @@ def test_bands():
 
 
 def test_short_sample_cannot_be_statement():
-    assert R.verdict(99, ["2 goal(s)"], minutes=34) == "EXCELLENT"
-    assert R.verdict(99, ["2 goal(s)"], minutes=45) == "STATEMENT GAME"
+    assert R.verdict(99, ["2 goals"], minutes=34) == "EXCELLENT"
+    assert R.verdict(99, ["2 goals"], minutes=45) == "STATEMENT GAME"
 
 
 def test_three_decisive_defensive_actions():

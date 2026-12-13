@@ -2,7 +2,9 @@
 
 One animated passport page for every player, in every match, from real StatsBomb event data.
 
-**Status:** Phase 0 research approved. Phase 1 (pipeline, rating engine, tests, build workflow, app shell) built. Rating version 1.1.
+**Live site:** https://aleksarriola-max.github.io/performance-passport/
+
+**Status:** v1.0, FIFA World Cup 2022. Match centre, player passport, compare and season passport pages. Rating version 1.1.
 
 ## How it works
 
@@ -11,7 +13,8 @@ One animated passport page for every player, in every match, from real StatsBomb
 2. `pipeline/` computes every player-match: minutes and position group, metrics (spec 3.5),
    percentiles against position peers, the Passport Score and the verdict. Rule code only.
 3. `pipeline/export.py` writes static JSON the site reads. No database, nothing to pause.
-4. `web/` is the React + Vite + Tailwind site.
+4. `web/` is the React + Vite + Tailwind site (GSAP for the score count-up, radar draw and verdict stamp).
+   Pitch maps are drawn as images at build time; no event coordinates are published.
 5. `.github/workflows/build.yml` runs all of it: tests, download, compute, build, deploy to GitHub Pages.
 
 ## Rating 1.1

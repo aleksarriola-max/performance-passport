@@ -144,6 +144,8 @@ def export(data, comp, season, out_dir, commit="unknown", pitch=True):
     by_match = defaultdict(list)
     for r in rows:
         by_match[r["match_id"]].append(r)
+    for r in rows:
+        r["pitch_map"] = f"pitch/{r['match_id']}_{r['player_id']}.webp"
     if pitch:
         render_pitch_maps(data, rows, matches, base)
 
@@ -195,7 +197,14 @@ def export(data, comp, season, out_dir, commit="unknown", pitch=True):
                           "opponent": r["opponent"], "minutes": r["minutes"], "group": r["group"],
                           "score": r["score"], "verdict": r["verdict"],
                           "stage": matches[r["match_id"]]["competition_stage"]["name"]})
+    comp_sum = defaultdict(lambda: defaultdict(list))
+    for r in rows:
+        if r["score"] is not None:
+            for c, v in r["components"].items():
+                if v is not None:
+                    comp_sum[r["player_id"]][c].append(v)
     for pid, p in players.items():
+        p["avg_components"] = {c: round(sum(v) / len(v)) for c, v in comp_sum[pid].items()}
         s = season_p[pid]
         p["season"] = {k: s[k] for k in ("minutes", "group", "stats", "stat_percentiles",
                                          "components", "season_peer_size", "qualifies", "counts")}

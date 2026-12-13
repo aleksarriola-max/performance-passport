@@ -199,10 +199,13 @@ def decisive(counts, group):
     or goals prevented >= 1.0 for a goalkeeper. Returns list of reasons."""
     d = derive(counts)
     why = []
+    def n(x, word):
+        x = int(x)
+        return f"{x} {word}" + ("" if x == 1 else "s")
     if d["goals"] > 0:
-        why.append(f"{int(d['goals'])} goal(s)")
+        why.append(n(d["goals"], "goal"))
     if d["assists"] > 0:
-        why.append(f"{int(d['assists'])} assist(s)")
+        why.append(n(d["assists"], "assist"))
     if d["np_xg"] + d["xa"] >= 1.0:
         why.append(f"xG + xA of {d['np_xg'] + d['xa']:.2f}")
     if d["decisive_def"] >= 3:
