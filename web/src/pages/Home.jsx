@@ -1,15 +1,23 @@
-import { loadIndex, useData, href, fmtDate } from '../lib.js'
+import { useState } from 'react'
+import { loadIndex, useData, href, fmtDate, currentComp } from '../lib.js'
 import { Shell, Loading, Stamp, SourceLine } from '../components.jsx'
 
 const STAGE_ORDER = ['Final', '3rd Place Final', 'Semi-finals', 'Quarter-finals', 'Round of 16', 'Group Stage']
 
 export default function Home() {
-  const { data: idx, error } = useData(loadIndex, [])
+  const comp = currentComp()
+  const { data: idx, error } = useData(() => loadIndex(comp), [comp])
+  const [day, setDay] = useState(null)
   if (!idx) return <Shell><Loading error={error} /></Shell>
 
+  const league = idx.competition.kind === 'league' || idx.competition.kind === 'league-lite'
   const byStage = {}
   for (const m of idx.matches) (byStage[m.stage] ||= []).push(m)
   const final = idx.matches.find((m) => m.stage === 'Final')
+  const dayNum = (d) => Number((d.match(/\d+/) || [0])[0])
+  const days = league ? Object.keys(byStage).sort((a, b) => dayNum(b) - dayNum(a)) : []
+  const shownStages = league ? [day && byStage[day] ? day : days[0]] : STAGE_ORDER.filter((s) => byStage[s])
+  const title = `${idx.competition.name} ${idx.competition.season}`
 
   return (
     <Shell source={idx.source}>
@@ -20,9 +28,9 @@ export default function Home() {
               How did this player actually play?
             </h1>
             <p className="mt-5 max-w-xl text-lg text-white/80">
-              Every player in every match of the 2018 World Cup has a passport: a score, the numbers behind it,
+              Every player in every match of the {title} has a passport: a score, the numbers behind it,
               and a verdict stamped on the page. {idx.competition.matches} matches, every player rated against
-              others who played the same position.
+              others who played the same position in the same competition.
             </p>
             {final && (
               <a href={href.match(final.match_id)}
@@ -36,11 +44,11 @@ export default function Home() {
       </section>
 
       <section className="mx-auto max-w-6xl px-5 py-12">
-        <h2 className="text-2xl font-extrabold">Best passports of the tournament</h2>
+        <h2 className="text-2xl font-extrabold">Best passports, {title}</h2>
         <p className="text-muted text-sm mt-1">Players with at least 45 minutes. Each position’s best performances score 100; ties are broken by the full weighted score.</p>
-        <ol className="mt-6 grid gap-x-8 gap-y-1 sm:grid-cols-2">
+        <ol className="mt-6 grid grid-cols-1 gap-x-8 gap-y-1 sm:grid-cols-2">
           {idx.best_passports.slice(0, 10).map((p, i) => (
-            <li key={`${p.match_id}-${p.player_id}`}>
+            <li key={`${p.match_id}-${p.player_id}`} className="min-w-0">
               <a href={href.passport(p.match_id, p.player_id)}
                 className="no-underline flex items-center gap-4 py-3 border-b border-rule hover:bg-white/40 px-1 rounded-sm">
                 <span className="w-6 text-muted tnum text-sm">{i + 1}</span>
@@ -57,8 +65,19 @@ export default function Home() {
       </section>
 
       <section className="mx-auto max-w-6xl px-5 pb-16">
-        <h2 className="text-2xl font-extrabold">Every match</h2>
-        {STAGE_ORDER.filter((s) => byStage[s]).map((stage) => (
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h2 className="text-2xl font-extrabold">Every match</h2>
+          {league && (
+            <label className="text-sm flex items-center gap-2">
+              <span className="text-muted">Matchday</span>
+              <select value={shownStages[0]} onChange={(e) => setDay(e.target.value)}
+                className="rounded-md border border-rule bg-white/70 px-2 py-1.5">
+                {days.map((d) => <option key={d} value={d}>{d.replace('Matchday ', '')}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
+        {shownStages.map((stage) => (
           <div key={stage} className="mt-8">
             <h3 className="text-sm font-bold text-muted condensed">{stage}</h3>
             <ul className="mt-2">

@@ -13,11 +13,22 @@ function get(path) {
   return cache.get(path)
 }
 
-export const COMP = 'World_Cup'
-export const loadIndex = () => get(`${COMP}/index.json`)
-export const loadMatch = (id) => get(`${COMP}/match/${id}.json`)
-export const loadPlayers = () => get(`${COMP}/players.json`)
-export const asset = (p) => `${BASE}/${COMP}/${p}`
+export const COMP_KEYS = ['World_Cup', 'European_Championship', 'England', 'Spain', 'Italy', 'Germany', 'France']
+export const DEFAULT_COMP = 'World_Cup'
+let current = DEFAULT_COMP
+export const currentComp = () => current
+
+// Missing counts mean zero: the exporter only publishes non-zero counts.
+const zeroCounts = (c) => new Proxy(c || {}, { get: (t, k) => (k in t ? t[k] : 0) })
+function withCounts(p) {
+  return { ...p, counts: zeroCounts(p.counts) }
+}
+
+export const loadCompetitions = () => get('competitions.json')
+export const loadIndex = (c = current) => get(`${c}/index.json`)
+export const loadMatch = (id, c = current) => get(`${c}/match/${id}.json`).then((m) => ({ ...m, passports: m.passports.map(withCounts) }))
+export const loadPlayer = (pid, c = current) => get(`${c}/players/${pid}.json`).then((p) => ({ ...p, season: { ...p.season, counts: zeroCounts(p.season.counts) } }))
+export const loadPlayersIndex = (c = current) => get(`${c}/players_index.json`)
 
 export function useData(fn, deps) {
   const [state, set] = useState({ data: null, error: null })
@@ -33,9 +44,13 @@ export function useData(fn, deps) {
 }
 
 // ---------------------------------------------------------------- routing (hash, works on GitHub Pages)
+// #/<competition>/<page>/<args>; links from before competitions existed default to the World Cup.
 function parse() {
-  const parts = (window.location.hash.replace(/^#\/?/, '') || '').split('/').filter(Boolean)
-  return { page: parts[0] || 'home', args: parts.slice(1) }
+  let parts = (window.location.hash.replace(/^#\/?/, '') || '').split('/').filter(Boolean)
+  let comp = DEFAULT_COMP
+  if (parts[0] && (COMP_KEYS.includes(parts[0]) || parts[0].startsWith('AF_'))) { comp = parts[0]; parts = parts.slice(1) }
+  current = comp
+  return { comp, page: parts[0] || 'home', args: parts.slice(1) }
 }
 export function useRoute() {
   const [r, set] = useState(parse)
@@ -46,12 +61,13 @@ export function useRoute() {
   }, [])
   return r
 }
+const base = (c) => `#/${c || current}`
 export const href = {
-  home: () => '#/',
-  match: (m) => `#/match/${m}`,
-  passport: (m, p) => `#/p/${m}/${p}`,
-  season: (p) => `#/season/${p}`,
-  compare: (m1, p1, m2, p2) => (m2 ? `#/compare/${m1}/${p1}/${m2}/${p2}` : `#/compare/${m1}/${p1}`),
+  home: (c) => base(c),
+  match: (m, c) => `${base(c)}/match/${m}`,
+  passport: (m, p, c) => `${base(c)}/p/${m}/${p}`,
+  season: (p, c) => `${base(c)}/season/${p}`,
+  compare: (m1, p1, m2, p2, c) => (m2 ? `${base(c)}/compare/${m1}/${p1}/${m2}/${p2}` : `${base(c)}/compare/${m1}/${p1}`),
 }
 
 // ---------------------------------------------------------------- words

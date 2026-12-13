@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
-import { VERDICT_CLASS, verdictLabel, reducedMotion, href, loadPlayers, fmtDate } from './lib.js'
+import { VERDICT_CLASS, verdictLabel, reducedMotion, href, loadPlayersIndex, loadPlayer, loadCompetitions, currentComp, fmtDate } from './lib.js'
 
 // ---------------------------------------------------------------- page chrome
 export function Shell({ children, source }) {
@@ -11,7 +11,7 @@ export function Shell({ children, source }) {
           <a href={href.home()} className="no-underline flex items-baseline gap-2">
             <span className="text-gilt text-lg font-black wide tracking-tight">Performance Passport</span>
           </a>
-          <span className="hidden sm:inline text-sm text-white/70">FIFA World Cup 2018</span>
+          <CompetitionSwitch />
         </div>
       </header>
       <main className="flex-1 paper">{children}</main>
@@ -28,6 +28,21 @@ export function Shell({ children, source }) {
         </div>
       </footer>
     </div>
+  )
+}
+
+function CompetitionSwitch() {
+  const [comps, setComps] = useState(null)
+  useEffect(() => { loadCompetitions().then(setComps).catch(() => setComps([])) }, [])
+  if (!comps) return null
+  return (
+    <label className="text-sm text-white/80 flex items-center gap-2">
+      <span className="sr-only">Competition</span>
+      <select value={currentComp()} onChange={(e) => { window.location.hash = href.home(e.target.value).slice(1) }}
+        className="bg-cover-2 border border-white/20 rounded-md px-2 py-1.5 text-white max-w-[11rem] sm:max-w-none">
+        {comps.map((c) => <option key={c.id} value={c.id}>{c.name} {c.season}{c.kind === 'league-lite' ? ' (recent, lighter)' : ''}</option>)}
+      </select>
+    </label>
   )
 }
 
@@ -158,7 +173,7 @@ export function FormTrend({ form, current }) {
       <line x1={pad} x2={W - pad} y1={y(50)} y2={y(50)} stroke="var(--color-rule)" strokeDasharray="3 3" />
       <polyline points={pts.map((p, i) => `${x(i)},${y(p.score)}`).join(' ')} fill="none" stroke="var(--color-cover)" strokeWidth="2" />
       {pts.map((p, i) => (
-        <a key={p.match_id} href={`#/p/${p.match_id}/${current.player_id}`}>
+        <a key={p.match_id} href={href.passport(p.match_id, current.player_id)}>
           <circle cx={x(i)} cy={y(p.score)} r={p.match_id === current.match_id ? 6 : 3.5}
             fill={p.match_id === current.match_id ? 'var(--color-v-statement)' : 'var(--color-cover)'}>
             <title>{`${p.opponent}, ${fmtDate(p.date)}: ${p.score}`}</title>
@@ -181,31 +196,35 @@ export function Mrz({ lines }) {
 // ---------------------------------------------------------------- player search (for compare)
 export function PlayerSearch({ onPick, exclude }) {
   const [q, setQ] = useState('')
-  const [players, setPlayers] = useState(null)
-  useEffect(() => { loadPlayers().then((d) => setPlayers(d.players)) }, [])
-  const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-  const hits = players && q.length >= 2
-    ? Object.entries(players).filter(([, p]) => norm(p.player).includes(norm(q))).slice(0, 8)
-    : []
+  const [index, setIndex] = useState(null)
+  const [open, setOpen] = useState(null)
+  useEffect(() => { loadPlayersIndex().then(setIndex) }, [])
+  const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const hits = index && q.length >= 2 ? index.filter((p) => norm(p.player).includes(norm(q))).slice(0, 8) : []
+  const expand = (pid) => loadPlayer(pid).then((p) => setOpen({ pid, p }))
   return (
     <div>
       <label className="field-label block mb-1" htmlFor="ps">Find a player</label>
-      <input id="ps" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Type a name, e.g. Modrić"
+      <input id="ps" value={q} onChange={(e) => { setQ(e.target.value); setOpen(null) }} placeholder="Type a name, e.g. Modrić"
         className="w-full rounded-md border border-rule bg-white/70 px-3 py-2" autoComplete="off" />
-      {!players && q.length >= 2 && <p className="text-sm text-muted mt-2">Loading players…</p>}
-      {players && q.length >= 2 && hits.length === 0 && <p className="text-sm text-muted mt-2">No player matches “{q}”.</p>}
-      <ul className="mt-3 space-y-3">
-        {hits.map(([pid, p]) => (
-          <li key={pid}>
-            <p className="font-semibold">{p.player} <span className="font-normal text-muted">{p.team}</span></p>
-            <div className="flex flex-wrap gap-2 mt-1">
-              {p.form.filter((f) => f.score !== null && !(exclude && exclude.m === f.match_id && exclude.p === Number(pid))).map((f) => (
-                <button key={f.match_id} onClick={() => onPick(f.match_id, pid)}
-                  className="text-sm rounded border border-rule bg-white/60 px-2 py-1 hover:bg-white">
-                  v {f.opponent} <span className="tnum font-semibold">{f.score}</span>
-                </button>
-              ))}
-            </div>
+      {!index && q.length >= 2 && <p className="text-sm text-muted mt-2">Loading players…</p>}
+      {index && q.length >= 2 && hits.length === 0 && <p className="text-sm text-muted mt-2">No player matches “{q}” in this competition.</p>}
+      <ul className="mt-3 space-y-2">
+        {hits.map((h) => (
+          <li key={h.id}>
+            <button onClick={() => expand(h.id)} className="text-left w-full rounded border border-rule bg-white/50 px-3 py-2 hover:bg-white">
+              <span className="font-semibold">{h.player}</span> <span className="text-muted text-sm">{h.team}, {h.matches} matches</span>
+            </button>
+            {open && open.pid === h.id && (
+              <div className="flex flex-wrap gap-2 mt-2 pl-2">
+                {open.p.form.filter((f) => f.score !== null && !(exclude && exclude.m === f.match_id && exclude.p === Number(h.id))).map((f) => (
+                  <button key={f.match_id} onClick={() => onPick(f.match_id, h.id)}
+                    className="text-sm rounded border border-rule bg-white/60 px-2 py-1 hover:bg-white">
+                    v {f.opponent} <span className="tnum font-semibold">{f.score}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </li>
         ))}
       </ul>

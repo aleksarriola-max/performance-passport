@@ -1,11 +1,10 @@
-import { loadIndex, loadPlayers, useData, href, fmtDate, minutes } from '../lib.js'
+import { loadIndex, loadPlayer, useData, href, fmtDate, minutes } from '../lib.js'
 import { Shell, Loading, Stamp, Radar, SourceLine } from '../components.jsx'
 
 export default function Season({ pid }) {
-  const { data, error } = useData(() => Promise.all([loadIndex(), loadPlayers()]), [pid])
+  const { data, error } = useData(() => Promise.all([loadIndex(), loadPlayer(pid)]), [pid])
   if (!data) return <Shell><Loading error={error} /></Shell>
-  const [idx, pl] = data
-  const p = pl.players[pid]
+  const [idx, p] = data
   if (!p) return <Shell source={idx.source}><Loading error="No passport for this player" /></Shell>
   const s = p.season
   const rated = p.form.filter((f) => f.score !== null && f.minutes >= 45)

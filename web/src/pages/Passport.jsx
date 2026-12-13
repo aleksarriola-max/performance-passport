@@ -1,4 +1,5 @@
-import { loadMatch, loadIndex, loadPlayers, useData, href, fmtDate, minutes, fmtStat, asset, mrz, initials } from '../lib.js'
+import { loadMatch, loadIndex, loadPlayer, useData, href, fmtDate, minutes, fmtStat, mrz, initials } from '../lib.js'
+import PitchMap from '../PitchMap.jsx'
 import { Shell, Loading, Stamp, ScoreCount, Radar, Bar, FormTrend, Mrz, SourceLine } from '../components.jsx'
 
 const COMP_STATS = {
@@ -14,12 +15,11 @@ const COMP_STATS = {
 }
 
 export default function Passport({ mid, pid }) {
-  const { data, error } = useData(() => Promise.all([loadMatch(mid), loadIndex(), loadPlayers()]), [mid, pid])
+  const { data, error } = useData(() => Promise.all([loadMatch(mid), loadIndex(), loadPlayer(pid).catch(() => null)]), [mid, pid])
   if (!data) return <Shell><Loading error={error} /></Shell>
-  const [m, idx, pl] = data
+  const [m, idx, player] = data
   const p = m.passports.find((x) => String(x.player_id) === String(pid))
   if (!p) return <Shell source={m.source}><Loading error="This player did not play in this match" /></Shell>
-  const player = pl.players[p.player_id]
   const comp = `${idx.competition.name} ${idx.competition.season}`
   const group = idx.group_names[p.group]
   const peer = `${p.peer_size} ${group} performances of 45+ minutes, ${comp}`
@@ -88,7 +88,7 @@ export default function Passport({ mid, pid }) {
                 <div>
                   <h2 className="text-xl font-extrabold">Shape of the game</h2>
                   <Radar components={p.components} average={player?.avg_components} />
-                  <p className="text-xs text-muted">Solid line: this match. Dashed: average across this player's matches at the tournament. Thick ring: the 50th percentile.</p>
+                  <p className="text-xs text-muted">Solid line: this match. Dashed: this player's average in this competition. Thick ring: the 50th percentile.</p>
                 </div>
                 <div>
                   <h2 className="text-xl font-extrabold">The numbers behind it</h2>
@@ -103,9 +103,10 @@ export default function Passport({ mid, pid }) {
                           </span>
                         </div>
                         <ul className="mt-2 space-y-2">
-                          {(COMP_STATS[c] || []).map((s) => {
+                          {(COMP_STATS[c] || []).filter((s) => !(p.unavailable || []).includes(s)).map((s) => {
                             const st = idx.stats[s]
-                            const raw = fmtStat(st.kind, p.stats[s])
+                            const notRecorded = (p.unavailable || []).includes(s)
+                            const raw = notRecorded ? 'not recorded' : fmtStat(st.kind, p.stats[s])
                             const pct = p.stat_percentiles[s]
                             return (
                               <li key={s} className="grid grid-cols-[1fr_6rem_2.5rem] sm:grid-cols-[12rem_1fr_7rem_2.5rem] gap-x-3 items-center text-sm">
@@ -120,19 +121,26 @@ export default function Passport({ mid, pid }) {
                       </div>
                     ))}
                   </div>
-                  <SourceLine>Peer group: {peer}. xG comes from our own model, trained on 42,499 league shots. Goal contributions are counted per match, weighted by position.</SourceLine>
+                  <SourceLine>Peer group: {peer}. {idx.competition.kind === 'league-lite' ? 'Per-player match totals from API-Football.' : 'xG comes from our own model, trained on 42,499 league shots.'} Goal contributions are counted per match, weighted by position.</SourceLine>
                 </div>
               </section>
             </>
           )}
 
-          <section className="mt-12">
+          {p.pitch.length > 0 && <section className="mt-12">
             <h2 className="text-xl font-extrabold">On the pitch</h2>
-            <p className="text-sm text-muted">Key actions in this match, attacking left to right.</p>
-            <img src={asset(p.pitch_map)} alt={`Pitch map of ${p.player}'s key actions against ${p.opponent}`}
-              className="mt-3 w-full max-w-3xl rounded-lg" loading="lazy" width="640" height="460" />
+            <p className="text-sm text-muted">Key actions in this match, attacking left to right. Press replay to watch them happen in order.</p>
+            <div className="mt-3 max-w-3xl">
+              <PitchMap events={p.pitch} title={`${p.player}, ${p.team} v ${p.opponent}`} />
+            </div>
             <SourceLine>Drawn from the match event data. Penalty shoot-outs are not included.</SourceLine>
-          </section>
+          </section>}
+          {idx.competition.kind === 'league-lite' && (
+            <p className="mt-10 text-sm text-muted max-w-2xl">
+              Lighter passport: this match comes from per-player match totals, so there is no pitch map and no xG.
+              Stats marked “not recorded” are left out of the score rather than counted as zero.
+            </p>
+          )}
 
           {player && (
             <section className="mt-12 grid gap-6 md:grid-cols-2 items-start">

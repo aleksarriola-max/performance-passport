@@ -11,6 +11,7 @@ import math
 from collections import defaultdict
 
 from . import xg as XG
+from .competitions import COMPETITIONS, stage as stage_name
 from .metrics import COUNT_FIELDS
 
 T_GOAL, T_OWN_GOAL, T_ASSIST, T_KEY = 101, 102, 301, 302
@@ -23,8 +24,6 @@ PERIODS = ["1H", "2H", "E1", "E2"]
 PERIOD_START = {"1H": 0, "2H": 45, "E1": 90, "E2": 105}
 SET_PIECES = {"Corner", "Free Kick", "Free kick cross", "Throw in", "Goal kick", "Penalty", "Free kick shot"}
 
-STAGES = {4165363: "Group Stage", 4165364: "Round of 16", 4165365: "Quarter-finals",
-          4165366: "Semi-finals", 4165367: "3rd Place Final", 4165368: "Final"}
 
 
 def fix(s):
@@ -73,7 +72,7 @@ def pass_length(a, b):
 
 
 # ---------------------------------------------------------------- match shape
-def normalise_match(m, teams):
+def normalise_match(m, teams, comp="World_Cup"):
     """Wyscout match -> the shape the exporter expects."""
     side = {t["side"]: t for t in m["teamsData"].values()}
     h, a = side["home"], side["away"]
@@ -84,14 +83,15 @@ def normalise_match(m, teams):
         "match_id": m["wyId"],
         "match_date": m["dateutc"][:10],
         "kick_off": m["dateutc"][11:16],
-        "competition_stage": {"name": STAGES.get(m["roundId"], "Group Stage")},
+        "competition_stage": {"name": stage_name(comp, m)},
+        "matchday": m.get("gameweek") or None,
         "home_team": {"home_team_id": h["teamId"], "home_team_name": fix(teams[h["teamId"]]["name"])},
         "away_team": {"away_team_id": a["teamId"], "away_team_name": fix(teams[a["teamId"]]["name"])},
         "home_score": hs, "away_score": as_,
         "penalties": [h["scoreP"], a["scoreP"]] if m["duration"] == "Penalties" else None,
         "stadium": {"name": fix(m.get("venue") or "")},
-        "competition": {"competition_name": "FIFA World Cup"},
-        "season": {"season_name": "2018"},
+        "competition": {"competition_name": COMPETITIONS[comp]["name"]},
+        "season": {"season_name": COMPETITIONS[comp]["season"]},
     }
 
 
@@ -164,9 +164,9 @@ def _new():
     return {k: 0.0 for k in COUNT_FIELDS}
 
 
-def match_rows(m, events, players, teams, model):
+def match_rows(m, events, players, teams, model, comp="World_Cup"):
     """All player-match rows for one match."""
-    meta = normalise_match(m, teams)
+    meta = normalise_match(m, teams, comp)
     lengths = period_lengths(events)
     last = (max(lengths, key=PERIODS.index), lengths[max(lengths, key=PERIODS.index)])
     ev = [e for e in events if e["matchPeriod"] in PERIOD_START]
@@ -290,10 +290,14 @@ def match_rows(m, events, players, teams, model):
     # cards: the match sheet is the source of truth (minute strings, '0' = none)
     rows = []
     for tm in m["teamsData"].values():
-        f = tm["formation"]
-        subs_in = {s["playerIn"]: s["minute"] for s in f.get("substitutions", []) or []}
-        subs_out = {s["playerOut"]: s["minute"] for s in f.get("substitutions", []) or []}
-        for slot, started in ((f["lineup"], True), (f["bench"], False)):
+        f = tm.get("formation") or {}
+        subs = f.get("substitutions")
+        subs = [x for x in subs if isinstance(x, dict)] if isinstance(subs, list) else []
+        subs_in = {x["playerIn"]: x["minute"] for x in subs}
+        subs_out = {x["playerOut"]: x["minute"] for x in subs}
+        lineup = f.get("lineup") if isinstance(f.get("lineup"), list) else []
+        bench = f.get("bench") if isinstance(f.get("bench"), list) else []
+        for slot, started in ((lineup, True), (bench, False)):
             for p in slot:
                 pid = p["playerId"]
                 if not started and pid not in subs_in:

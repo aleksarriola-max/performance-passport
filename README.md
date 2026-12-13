@@ -1,7 +1,11 @@
 # Performance Passport
 
-One passport page for every player, in every match of the 2018 FIFA World Cup: a score, the
-numbers behind it, a pitch map, and a verdict stamped on the page.
+One passport page for every player, in every match: a score, the numbers behind it, an
+interactive pitch map with replay, and a verdict stamped on the page.
+
+Competitions: FIFA World Cup 2018, UEFA Euro 2016, and the 2017/18 Premier League, La Liga,
+Serie A, Bundesliga and Ligue 1 (1,941 matches), plus recent matches collected daily from
+API-Football as lighter passports.
 
 **Live site:** https://aleksarriola-max.github.io/performance-passport/
 
@@ -18,10 +22,23 @@ A portfolio project by Aleks Arriola.
    tested on 2,788 tournament shots it never saw (AUC 0.78; 253 goals predicted, 232 scored).
 4. `pipeline/rating.py` ranks every number against players in the same position, weights the
    six components by position, and stamps a verdict. Rule code only, no model.
-5. `pipeline/export.py` writes static JSON and draws a pitch map image for every player.
-6. `web/` is the React + Vite + Tailwind site, with GSAP for the score count-up, the radar and the stamp.
-7. `.github/workflows/build.yml` runs all of it on every push: tests, download, compute, build,
-   deploy to GitHub Pages.
+5. `pipeline/export.py` writes static JSON per competition, including each player's key actions
+   for the pitch map.
+6. `web/` is the React + Vite + Tailwind site, with GSAP for the score count-up, the radar, the
+   stamp and the pitch-map replay.
+7. `scripts/collect_api_football.py` collects recent matches within API-Football's free plan
+   (100 requests a day). Raw responses stay in the GitHub Actions cache; only derived passports
+   are published. API-Football has no event locations or xG, so these passports have no pitch
+   map and leave unrecorded stats out of the score.
+8. `.github/workflows/build.yml` runs all of it on every push, once a day, and on demand:
+   tests, download, collect, compute, build, deploy to GitHub Pages.
+
+### Turning on API-Football
+
+Create a free account at https://dashboard.api-football.com, copy the key (Account → My Access),
+and add it to this repository as an Actions secret named `API_FOOTBALL_KEY`
+(Settings → Secrets and variables → Actions). The next daily run starts collecting. Change
+`AF_LEAGUES` in the workflow to choose leagues.
 
 ## The rating
 
@@ -38,7 +55,7 @@ off day below 30.
 
     pip install -r requirements.txt && python -m pytest -q
     python scripts/fetch_data.py --data data
-    python -m pipeline.export --data data --out web/public/data
+    python -m pipeline.export --data data --out web/public/data        # add --live live for API-Football
     cd web && npm ci && npm run dev
 
 To retrain the xG model, download the full events archive and run

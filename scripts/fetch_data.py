@@ -3,7 +3,7 @@
 Uses the GitHub mirror of the figshare collection, pinned to one commit so
 every build sees the same data.
 
-  python scripts/fetch_data.py --competition World_Cup --data data
+  python scripts/fetch_data.py --data data            # all seven competitions
 """
 import argparse
 import io
@@ -22,20 +22,21 @@ def get(path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--competition", default="World_Cup")
+    ap.add_argument("--competitions", nargs="*",
+                    default=["World_Cup", "European_Championship", "England", "Spain", "Italy", "Germany", "France"])
     ap.add_argument("--data", default="data")
     a = ap.parse_args()
     os.makedirs(a.data, exist_ok=True)
     for name in ("players.json", "teams.json"):
         with open(os.path.join(a.data, name), "wb") as f:
             f.write(get(name))
-    for archive, member in (("matches.zip", f"matches_{a.competition}.json"),
-                            ("events.zip", f"events_{a.competition}.json")):
+    for archive, prefix in (("matches.zip", "matches"), ("events.zip", "events")):
         with zipfile.ZipFile(io.BytesIO(get(archive))) as z:
-            z.extract(member, a.data)
+            for comp in a.competitions:
+                z.extract(f"{prefix}_{comp}.json", a.data)
     with open(os.path.join(a.data, "SOURCE"), "w") as f:
         f.write(f"{MIRROR} @ {COMMIT}\n")
-    print(f"downloaded {a.competition} to {a.data}")
+    print(f"downloaded {', '.join(a.competitions)} to {a.data}")
 
 
 if __name__ == "__main__":

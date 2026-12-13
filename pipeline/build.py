@@ -37,7 +37,7 @@ def build(data, comp, out_dir=None):
     model = Model.load()
     metas, rows = [], []
     for m in matches:
-        meta, r = W.match_rows(m, events[m["wyId"]], players, teams, model)
+        meta, r = W.match_rows(m, events[m["wyId"]], players, teams, model, comp)
         metas.append(meta)
         rows.extend(r)
     metas.sort(key=lambda m: (m["match_date"], m["kick_off"]))
@@ -52,6 +52,8 @@ def score_rows(matches, rows):
     """Percentiles, Passport Score, verdict and flags for every row (rating 1.1)."""
     for r in rows:
         r["stats"] = R.stat_values(r["counts"], r["minutes"], r["group"])
+        for k in r.get("unavailable", ()):   # stats this source does not record
+            r["stats"][k] = None
 
     peers = defaultdict(list)
     for r in rows:
