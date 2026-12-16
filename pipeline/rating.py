@@ -4,7 +4,7 @@ Everything here is deterministic rule code. No model, no randomness.
 """
 from decimal import Decimal, ROUND_HALF_UP
 
-RATING_VERSION = "1.1"
+RATING_VERSION = "1.2"
 
 # ---------------------------------------------------------------- stats
 # kind: "p90" = count per 90; "pct" = ratio needing a minimum number of
@@ -126,14 +126,18 @@ def stat_values(counts, minutes, group=None):
 
 
 # ---------------------------------------------------------------- percentiles
-def percentile(value, peer_values):
+PERFECT_FROM = 99.9  # percentile needed for a score of 100
+
+
+def percentile(value, peer_values, places=0):
     """Spec 3.3: share strictly lower + half the share equal, x100, rounded."""
     vals = [v for v in peer_values if v is not None]
     if value is None or not vals:
         return None
     lower = sum(1 for v in vals if v < value)
     equal = sum(1 for v in vals if v == value)
-    return round_half_up(100.0 * (lower + 0.5 * equal) / len(vals))
+    pct = 100.0 * (lower + 0.5 * equal) / len(vals)
+    return round(pct, places) if places else round_half_up(pct)
 
 
 # ---------------------------------------------------------------- score
@@ -176,14 +180,19 @@ def finalize(scaled, group, yellow=0, red=0, goals=0, assists=0):
     clamp -> round half up."""
     penalty = 10 if red else 2 * yellow
     bonus = GK_GOAL_BONUS * (goals + assists) if group == "GK" else 0
-    final = round_half_up(min(100.0, max(0.0, scaled - penalty + bonus)))
+    raw = scaled - penalty + bonus
+    final = round_half_up(min(100.0, max(0.0, raw)))
+    # 1.2: a 100 is reserved for performances at or above the PERFECT_FROM percentile of the peer set
+    # (a goalkeeper's goal/assist bonus can still reach it).
+    if final == 100 and not bonus and scaled < PERFECT_FROM:
+        final = 99
     return {"scaled": scaled, "penalty": penalty, "bonus": bonus, "score": final}
 
 
 def scaled_score(weighted_value, peer_weighted):
     """Rating 1.1 scale: percentile of this weighted average among the match
     peer set's weighted averages (same position group, 45+ minutes)."""
-    return percentile(weighted_value, peer_weighted)
+    return percentile(weighted_value, peer_weighted, places=2)
 
 
 # ---------------------------------------------------------------- verdict

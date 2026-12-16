@@ -72,6 +72,12 @@ def test_floor_and_cap():
     assert R.finalize(95, "GK", goals=1)["score"] == 100
 
 
+def test_hundred_needs_top_tenth_of_a_percent():
+    assert R.finalize(99.95, "ST")["score"] == 100
+    assert R.finalize(99.6, "ST")["score"] == 99
+    assert R.finalize(95, "GK", goals=1)["score"] == 100
+
+
 def test_goalkeeper_bonus_for_goal_or_assist():
     f = R.finalize(60, "GK", goals=1, assists=1)
     assert f["bonus"] == 20 and f["score"] == 80

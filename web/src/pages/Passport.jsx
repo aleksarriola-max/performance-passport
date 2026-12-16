@@ -191,7 +191,7 @@ function Arithmetic({ p }) {
         </tbody>
       </table>
       {r.missing_components.length > 0 && <p className="text-xs text-muted mt-2">Missing: {r.missing_components.join(', ')}. Their weight was shared out.</p>}
-      <p className="text-xs text-muted mt-2">Rating version 1.1. Verdict bands: statement game 95+ with a goal, assist, big chance creation or decisive defending; excellent 85+; solid 60+; quiet game 30+.</p>
+      <p className="text-xs text-muted mt-2">Rating version 1.2. A 100 needs the top 0.1% of the position. Verdict bands: statement game 95+ with a goal, assist, big chance creation or decisive defending; excellent 85+; solid 60+; quiet game 30+.</p>
     </details>
   )
 }

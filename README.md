@@ -46,7 +46,7 @@ The Passport Score is the percentile of a weighted average of six components amo
 in the same position at the same tournament (45+ minutes): Passing, Progression, Creation,
 Defending, Finishing, and Goals & assists. Strikers are judged most on goals, midfielders on
 assists, defenders on defending; goalkeepers get bonus points for a goal or assist. Weights and
-bands are in `pipeline/rating.py`; the passport page shows the full arithmetic for every score.
+bands are in `pipeline/rating.py`. A score of 100 is reserved for the top 0.1% of a position (rating 1.2), so it stays rare; the passport page shows the full arithmetic for every score.
 
 Verdicts: statement game 95+ with a decisive moment, excellent 85+, solid 60+, quiet game 30+,
 off day below 30.
