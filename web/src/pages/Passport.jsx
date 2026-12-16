@@ -78,6 +78,14 @@ export default function Passport({ mid, pid }) {
               </ul>
             )}
             {p.short_sample && <p className="text-sm text-muted mt-3">Short sample: fewer than 45 minutes, so this passport cannot be a statement game and is left out of the best lists.</p>}
+            {(p.counts.so_taken > 0 || p.counts.so_faced > 0) && (
+              <p className="text-sm mt-2">
+                Penalty shoot-out (not part of the score):{' '}
+                {p.counts.so_taken > 0 && `scored ${p.counts.so_scored || 0} of ${p.counts.so_taken}`}
+                {p.counts.so_taken > 0 && p.counts.so_faced > 0 && '; '}
+                {p.counts.so_faced > 0 && `saved ${p.counts.so_saved || 0} of ${p.counts.so_faced}`}.
+              </p>
+            )}
             {p.counts.red > 0 && <p className="text-sm text-v-statement mt-2">Sent off: minus 10 points.</p>}
             {p.counts.yellow > 0 && !p.counts.red && <p className="text-sm text-muted mt-2">Booked: minus 2 points.</p>}
           </div>
@@ -184,9 +192,12 @@ function Arithmetic({ p }) {
             </tr>
           ))}
           <tr><td className="py-1 font-semibold">Weighted average</td><td /><td className="text-right font-bold">{r.weighted.toFixed(1)}</td></tr>
-          <tr><td className="py-1" colSpan={2}>Better than this share of {p.peer_size} performances</td><td className="text-right font-bold">{r.scaled}</td></tr>
+          <tr><td className="py-1" colSpan={2}>Better than this share of {p.peer_size} performances</td><td className="text-right font-bold">{Number(r.scaled).toFixed(1)}</td></tr>
           {r.penalty > 0 && <tr><td className="py-1" colSpan={2}>Cards</td><td className="text-right">−{r.penalty}</td></tr>}
           {r.bonus > 0 && <tr><td className="py-1" colSpan={2}>Goalkeeper goal or assist bonus</td><td className="text-right">+{r.bonus}</td></tr>}
+          {r.score === 99 && r.scaled < 100 && Math.round(r.scaled - r.penalty + r.bonus) >= 100 && (
+            <tr><td className="py-1" colSpan={2}>A 100 needs the top 0.1% of the position</td><td className="text-right">capped at 99</td></tr>
+          )}
           <tr className="border-t-2 border-ink"><td className="py-1 font-extrabold" colSpan={2}>Passport score</td><td className="text-right font-extrabold">{r.score}</td></tr>
         </tbody>
       </table>

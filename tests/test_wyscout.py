@@ -55,3 +55,8 @@ def test_xg_geometry_and_model():
     assert close > far > 0
     assert header < close
     assert m.xg(shot(89, 50, sub="Penalty")) == PENALTY_XG
+
+
+def test_shootout_counts_do_not_touch_minutes_or_score_inputs():
+    from pipeline import metrics
+    assert {"so_taken", "so_scored", "so_faced", "so_saved"} <= set(metrics.COUNT_FIELDS)

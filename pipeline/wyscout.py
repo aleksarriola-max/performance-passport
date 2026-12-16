@@ -176,6 +176,19 @@ def match_rows(m, events, players, teams, model, comp="World_Cup"):
     pos = defaultdict(lambda: ([], []))
     shot_xg = {}
 
+    for e in events:  # penalty shoot-out (period "P"): kept apart from the match
+        if e["matchPeriod"] != "P":
+            continue
+        tg = tags(e)
+        if e["eventName"] == "Free Kick" and e["subEventName"] == "Penalty":
+            c[e["playerId"]]["so_taken"] += 1
+            if 101 in tg:
+                c[e["playerId"]]["so_scored"] += 1
+        elif e["eventName"] == "Save attempt":
+            c[e["playerId"]]["so_faced"] += 1
+            if 101 not in tg:
+                c[e["playerId"]]["so_saved"] += 1
+
     for i, e in enumerate(ev):
         pid, t, sub = e["playerId"], e["eventName"], e["subEventName"]
         if not pid:

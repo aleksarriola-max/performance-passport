@@ -9,6 +9,8 @@ COUNT_FIELDS = [
     "ground_duels_won", "ground_duels_lost", "aerials_won", "aerials_lost",
     "dribbled_past", "decisive_def",
     "shots", "shots_on_target", "np_xg", "goals", "np_goals", "pen_goals", "own_goals",
+    # penalty shoot-outs (informational: never part of the score)
+    "so_taken", "so_scored", "so_faced", "so_saved",
     "fouls_committed", "fouls_won", "yellow", "red", "errors",
     # goalkeeper
     "gk_on_target_faced", "gk_saves", "gk_goals_conceded_on_target", "gk_xg_on_target_faced",
