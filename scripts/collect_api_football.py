@@ -144,7 +144,8 @@ def main():
     req = (status.get("response") or {}).get("requests") or {}
     plan = ((status.get("response") or {}).get("subscription") or {}).get("plan")
     left = int(req.get("limit_day", 100)) - int(req.get("current", 0)) - a.reserve
-    print(f"API-Football plan {plan}: {left} requests available for this run")
+    print(f"API-Football plan {plan}: used {req.get('current')} of {req.get('limit_day')} today, "
+          f"{left} requests available for this run")
     client = Client(key, max(0, left))
     for order, league in enumerate(a.leagues):
         try:
